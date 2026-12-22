@@ -230,8 +230,23 @@ If you pin a version with `openvox_server::package_version`, raise the pin and d
 A pin that still names the old version puts the old package back on the next agent run.
 {: .warning }
 
-The collection is a pin of the same kind.
-To move from OpenVox 8 to 9, set `openvox_server::collection: 'openvox9'`, deploy, then run the plan with the new version.
+The collection is a pin of the same kind, and raising it is how you move from OpenVox 8 to 9.
+A new major version changes more than the packages, so check before you move.
+`ovadm::upgrade_check` reads your servers, the code in your environments and your agents, and reports what the upgrade will need:
+
+```console
+bolt plan run ovadm::upgrade_check server_host=puppet.example.com \
+  compiler_hosts=compiler01.example.com,compiler02.example.com \
+  agent_hosts=agent01.example.com
+```
+
+The plan changes nothing, so you can run it weeks ahead and again after each fix.
+Each line of its report is a check that passed, something to review, or something that stops the upgrade.
+What it finds comes with a link to the section of the [OpenVox upgrade guide](https://docs.openvoxproject.org/openvox/9.x/upgrade_major.html) that explains it.
+[ovadm's upgrade check documentation](https://github.com/miharp/ovadm/blob/main/documentation/upgrade_check.md) describes each check.
+This needs ovadm 0.17.0 or later.
+
+When you are ready, set `openvox_server::collection: 'openvox9'`, deploy, then run `ovadm::upgrade` with the new version.
 [ovadm's upgrade documentation](https://github.com/miharp/ovadm/blob/main/documentation/upgrade.md#when-your-puppet-code-pins-the-version) covers that move, and how to keep a scheduled run from moving a compiler ahead of the main server between the two steps.
 [openvox_server's upgrade notes](https://github.com/miharp/puppet-openvox_server#upgrading) cover the agent package.
 
