@@ -41,8 +41,10 @@ Tell openvox_server which package collection ovadm installed from, in `data/comm
 Without a version, it keeps the version ovadm installed:
 
 ```yaml
-openvox_server::collection: 'openvox8'
+openvox_server::collection: 'openvox9'
 ```
+
+If you installed OpenVox 8, the collection is `openvox8`.
 
 ## Give each server a role
 
