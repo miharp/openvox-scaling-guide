@@ -69,6 +69,7 @@ bolt plan run ovadm::install server_host=puppet.example.com compiler_hosts=compi
 
 The plan checks each machine first: the operating system, Java, port 8140, the firewall, the clock, and memory.
 Then it adds the OpenVox package repository, installs OpenVox Server, creates the CA, and starts the server.
+From ovadm 0.18.0 it installs OpenVox 9 unless you give a version, such as `ovox_server_version=8.19.0` for OpenVox 8.
 Last, it installs each compiler, has the main server sign its certificate, and switches its own CA off.
 In the recording the plan takes 2 minutes 44 seconds for both servers.
 

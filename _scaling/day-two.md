@@ -33,25 +33,27 @@ From your workstation, `ovadm::status` runs ovadm's checks against each server y
 
 ```console
 $ bolt plan run ovadm::status server_host=puppet.example.com,compiler01.example.com
-ovadm 0.14.0
+ovadm 0.18.0
 === puppet ===
   ✓ os_family: RedHat
-  ✓ java: java 21.0.12.1
+  ✓ server_packages: no target major version given, so not checked
+  ✓ java: openvox-server runs Java 25 (/usr/lib/jvm/jre-25/bin/java)
+      through its launcher
   ✓ port_8140: puppetserver is already listening on 8140
   ✓ firewall: no active firewalld or ufw
   ✓ ntp: NTP synchronised
-  ✓ memory: 7488 MB of memory, enough for the 1536 MB heap (-Xmx1536m)
+  ✓ memory: 7483 MB of memory, enough for the 1536 MB heap (-Xmx1536m)
       in /etc/sysconfig/puppetserver (OpenVox Server needs 1690 MB)
   ✓ service/puppetserver: running
-  OpenVox Server: 8.17.0-1.el10
+  OpenVox Server: 9.2.0-1.el10
   Topology: server puppet.example.com (CA), 1 compiler: compiler01.example.com
   OpenVoxDB: the server sends nothing to OpenVoxDB (no puppetdb.conf)
   ✓ CA certificate CN=Puppet CA: puppet.example.com (intermediate):
-      expires on 2041-10-14T16:10:07Z, in 5448 days
-  ✓ CA certificate CN=Puppet Root CA: 49c4313b5981be (root):
-      expires on 2041-10-14T16:10:06Z, in 5448 days
+      expires on 2041-12-26T18:31:26Z, in 5474 days
+  ✓ CA certificate CN=Puppet Root CA: 590ef07513d156 (root):
+      expires on 2041-12-26T18:31:26Z, in 5474 days
   ✓ certificate of puppet.example.com:
-      expires on 2041-10-14T16:10:08Z, in 5448 days
+      expires on 2041-12-26T18:31:27Z, in 5474 days
 === compiler01 ===
 ...
 ```
@@ -112,15 +114,15 @@ bolt plan run ovadm::add_compiler server_host=puppet.example.com compiler_hosts=
 ```
 
 The plan installs the same version of OpenVox Server the main server runs, has the main server sign the compiler's certificate with the `openvox_compiler` role in it, and runs Puppet, which installs codavox.
-In the recording it takes two and a half minutes.
+In the recording it takes just under two minutes.
 codavox then fetches the current version of your code by itself, so the new compiler serves the same code as the others without another deploy:
 
 ```console
 $ ssh root@puppet 'codavox compilers'
 COMPILER                ENVIRONMENT  CODE_ID       COMMIT        LAST POLL
-compiler02.example.com  production   b1dc1ae91e75  57bc106b633a  2s ago
-puppet.example.com      production   b1dc1ae91e75  57bc106b633a  4s ago
-compiler01.example.com  production   b1dc1ae91e75  57bc106b633a  9s ago
+compiler01.example.com  production   35c6ee0edf1e  e4d0eacf272e  12s ago
+compiler02.example.com  production   35c6ee0edf1e  e4d0eacf272e  13s ago
+puppet.example.com      production   35c6ee0edf1e  e4d0eacf272e  22s ago
 ```
 
 Finally, size it: run openvox_tune's plan against the main server and every compiler together, as on [Size Them](size.html), and add the new compiler's values to its node data.
@@ -179,8 +181,8 @@ The plan copies the CA, the server's certificates, the rest of `/etc/puppetlabs/
 Then it checks the archive against its own checksums and prints where it is:
 
 ```console
-puppet: /var/backups/openvox/openvox-backup-puppet.example.com-20261113T191224Z.tar.gz (0.0 MB, 40 files)
-puppet: 42 checksums checked, ok
+puppet: /var/backups/openvox/openvox-backup-puppet.example.com-20261230T184854Z.tar.gz (0.0 MB, 39 files)
+puppet: 41 checksums checked, ok
 Copy the archive off the host: it holds the CA private key.
 ```
 
@@ -210,7 +212,7 @@ A restore without `scope` also puts back the provenance log as it was at backup 
 ```console
 bolt plan run ovadm::upgrade server_host=puppet.example.com \
   compiler_hosts=compiler01.example.com,compiler02.example.com \
-  ovox_server_version=8.18.0 \
+  ovox_server_version=9.3.0 \
   backup_extra_paths='["/opt/puppetlabs/codavox/state/provenance.jsonl"]'
 ```
 
@@ -222,15 +224,16 @@ This needs ovadm 0.13.0 or later.
 The compilers are upgraded together, so plan for a short gap in which they can't serve catalogs.
 Add `rolling=true`, from ovadm 0.15.0, and the plan upgrades them one at a time, each answering again before it touches the next.
 Only one compiler is then down at any moment, and only the agents that name it wait.
-In the recording the plan takes just under four minutes for the three servers.
+In the recording the plan takes about three and a half minutes for the three servers.
 
-Your Hiera data from [Hand Them to Puppet](configure.html) names a collection and no version, so within OpenVox 8 there is nothing to change in your control repository: openvox_server keeps whichever version is installed.
+Your Hiera data from [Hand Them to Puppet](configure.html) names a collection and no version, so within OpenVox 9 there is nothing to change in your control repository: openvox_server keeps whichever version is installed.
 
 If you pin a version with `openvox_server::package_version`, raise the pin and deploy first, then run the plan straight away.
 A pin that still names the old version puts the old package back on the next agent run.
 {: .warning }
 
-The collection is a pin of the same kind, and raising it is how you move from OpenVox 8 to 9.
+The collection is a pin of the same kind, and raising it is how you move to a new major version.
+If your servers run OpenVox 8, that move is to OpenVox 9.
 A new major version changes more than the packages, so check before you move.
 `ovadm::upgrade_check` reads your servers, the code in your environments and your agents, and reports what the upgrade will need:
 
@@ -265,11 +268,11 @@ bolt plan run ovadm::extend_ca server_host=puppet.example.com \
 
 The CA keeps its key, so every certificate it has signed stays valid, and no agent or compiler is added again.
 The new end date is 15 years from the day you run the plan, or as long as `ttl` says.
-The CA in the recording is a month old, so there the date moves by a month.
+The CA in the recording is less than an hour old, so there the date moves by 23 minutes.
 
 The plan takes a backup of the main server first; copy that archive off the main server too.
 Then it restarts OpenVox Server on the main server and on each compiler, one after the other.
-In the recording it takes just under three minutes, and the main server is down for less than a minute of that.
+In the recording it takes about three minutes, and the main server is down for less than a minute of that.
 This needs ovadm 0.14.0 or later.
 
 Agents fetch the new CA certificates by themselves within a day.
@@ -292,7 +295,7 @@ A CA that OpenVox Server created by itself is different: it runs for five years,
 
 ## Watch it
 
-The recording checks both servers with `ovadm::status`, adds a second compiler and shows codavox catching it up, backs up the main server and copies the archive off it, upgrades all three servers to 8.18.0, then extends the CA, with codavox left running.
+The recording checks both servers with `ovadm::status`, adds a second compiler and shows codavox catching it up, backs up the main server and copies the archive off it, upgrades all three servers to 9.3.0, then extends the CA, with codavox left running.
 It ends with one more `ovadm::status`, showing the new version and the CA's new end date.
 
 {% include cast.html src="daytwo.cast" title="ovadm::status, a second compiler, a backup, an upgrade, and the CA extended" %}
